@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ABU Admin — Smart Control Room</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Noto+Sans+Tamil:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Noto Sans Tamil', 'Outfit', sans-serif; background: linear-gradient(135deg, #e0f2fe 0%, #f8fafc 38%, #ffedd5 100%); background-attachment: fixed; }
+    .glass { background: rgba(255,255,255,0.72); backdrop-filter: blur(22px); border: 1px solid rgba(255,255,255,0.9); box-shadow: 0 12px 32px rgba(15,23,42,0.08); }
+  </style>
+</head>
+<body class="text-slate-900 min-h-screen flex flex-col">
+
+  <div id="admin-gate" class="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass rounded-3xl max-w-sm w-full p-6 space-y-4 text-center">
+      <h1 class="text-2xl font-black text-indigo-700">🔐 ABU Admin</h1>
+      <button onclick="loginGoogle()" class="w-full bg-white text-slate-900 border border-slate-200 font-bold py-2.5 rounded-2xl cursor-pointer">G Continue with Google</button>
+      <form onsubmit="unlockAdmin(event)" class="space-y-3">
+        <input id="admin-email" type="email" required placeholder="Admin Email ID" class="w-full text-center font-bold px-4 py-2.5 rounded-2xl border border-slate-200 bg-white/90 text-sm" />
+        <input id="admin-pass" type="password" required placeholder="Admin Password" class="w-full text-center font-bold px-4 py-2.5 rounded-2xl border border-slate-200 bg-white/90 text-sm" />
+        <p id="admin-err" class="hidden text-xs font-bold text-red-600"></p>
+        <button type="submit" class="w-full bg-indigo-600 text-white font-black py-2.5 rounded-2xl cursor-pointer">Login</button>
+      </form>
+    </div>
+  </div>
+
+  <header class="sticky top-0 z-40 px-3 pt-3">
+    <div class="max-w-7xl mx-auto glass rounded-3xl px-4 py-3 flex justify-between items-center">
+      <div><h1 class="text-lg font-black text-indigo-800">ABU Admin கட்டுப்பாட்டு அறை</h1><p class="text-[10px] font-bold text-slate-600" id="admin-user-email"></p></div>
+      <button onclick="logoutAdmin()" class="bg-white/80 px-3 py-1.5 rounded-xl text-xs font-bold text-red-600 cursor-pointer">Logout</button>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-5">
+    <!-- Auto Daily Accounts Summary -->
+    <div class="glass rounded-3xl p-5 border-2 border-indigo-200 space-y-2">
+      <h2 class="text-base font-black text-indigo-800">📊 இன்றைய ஆட்டோ வரவு-செலவு சுருக்கம் (<span id="today-lbl"></span>)</h2>
+      <p id="ai-summary" class="text-sm font-bold text-slate-700 leading-relaxed">கணக்கிடுகிறது...</p>
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-6 gap-3">
+      <div class="glass rounded-2xl p-4"><p class="text-[11px] font-bold">இன்றைய ஆர்டர்கள்</p><p class="text-2xl font-black" id="kpi-orders">0</p></div>
+      <div class="glass rounded-2xl p-4"><p class="text-[11px] font-bold">முடிந்த ரைடுகள்</p><p class="text-2xl font-black text-emerald-700" id="kpi-rides">0</p></div>
+      <div class="glass rounded-2xl p-4"><p class="text-[11px] font-bold">மொத்த வரவு</p><p class="text-2xl font-black text-indigo-700">₹<span id="kpi-sales">0</span></p></div>
+      <div class="glass rounded-2xl p-4"><p class="text-[11px] font-bold">COD / UPI</p><p class="text-xs font-black">COD: ₹<span id="kpi-cod">0</span><br/>UPI: ₹<span id="kpi-upi">0</span></p></div>
+      <div class="glass rounded-2xl p-4"><p class="text-[11px] font-bold">இன்றைய செலவு</p><p class="text-2xl font-black text-red-600">₹<span id="kpi-exp">0</span></p></div>
+      <div class="glass rounded-2xl p-4"><p class="text-[11px] font-bold">நிகர லாபம்</p><p class="text-2xl font-black text-emerald-700">₹<span id="kpi-net">0</span></p></div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <!-- Promo Banners Control (Admin Only) -->
+      <div class="glass rounded-3xl p-5 space-y-3">
+        <h2 class="text-base font-black text-indigo-700">📢 விளம்பர பேனர் கட்டுப்பாடு (Admin Only)</h2>
+        <form onsubmit="addBanner(event)" class="space-y-2">
+          <input id="b-tag" placeholder="Tag (எ.கா: 🔥 OFFER)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white/90 text-sm" />
+          <input id="b-title" required placeholder="தலைப்பு / Banner Title" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white/90 text-sm" />
+          <input id="b-sub" placeholder="விளக்கம் / Subtitle" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white/90 text-sm" />
+          <button type="submit" class="w-full bg-indigo-600 text-white font-black py-2 rounded-xl cursor-pointer">பேனர் சேர்</button>
+        </form>
+        <div id="banner-list" class="space-y-1.5 max-h-40 overflow-y-auto text-xs font-bold"></div>
+      </div>
+
+      <!-- Expense Tracker -->
+      <div class="glass rounded-3xl p-5 space-y-3">
+        <h2 class="text-base font-black text-indigo-700">💸 இன்றைய செலவுகள் (Expenses)</h2>
+        <form onsubmit="addExpense(event)" class="flex gap-2">
+          <input id="exp-note" required placeholder="காரணம் (பெட்ரோல், பை)" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white/90 text-sm" />
+          <input id="exp-amt" type="number" required placeholder="₹" class="w-24 px-3 py-2 rounded-xl border border-slate-200 bg-white/90 text-sm" />
+          <button type="submit" class="bg-red-600 text-white font-black px-4 py-2 rounded-xl cursor-pointer">+</button>
+        </form>
+        <div id="exp-list" class="space-y-1.5 max-h-40 overflow-y-auto text-xs font-bold"></div>
+      </div>
+
+      <!-- Settings -->
+      <div class="glass rounded-3xl p-5 space-y-3">
+        <h2 class="text-base font-black text-indigo-700">⚙️ UPI, WhatsApp & கமிஷன் அமைப்புகள்</h2>
+        <form onsubmit="saveSettings(event)" class="space-y-2.5">
+          <input id="set-upi" placeholder="UPI ID" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white/90 text-sm" />
+          <input id="set-qr" placeholder="UPI QR Image URL" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white/90 text-sm" />
+          <input id="set-wa" placeholder="WhatsApp Number (91...)" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white/90 text-sm" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="set-fee" type="number" value="5" placeholder="Platform Fee" class="px-3 py-2 rounded-xl border border-slate-200 bg-white/90 text-sm" />
+            <input id="set-comm" type="number" value="10" placeholder="Commission %" class="px-3 py-2 rounded-xl border border-slate-200 bg-white/90 text-sm" />
+          </div>
+          <button type="submit" class="w-full bg-indigo-600 text-white font-black py-2.5 rounded-xl cursor-pointer">சேமி (Save Settings)</button>
+        </form>
+      </div>
+
+      <!-- Customer Feedback -->
+      <div class="glass rounded-3xl p-5 space-y-3">
+        <h2 class="text-base font-black text-indigo-700">📝 கஸ்டமர் ஃபீட்பேக் & புகார்கள்</h2>
+        <div id="fb-list" class="space-y-1.5 max-h-56 overflow-y-auto text-xs font-bold"></div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, addDoc, onSnapshot, doc, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBrGKmGOv749_bG0ojk6E-7qhR0oLkUBMw",
+      authDomain: "abu-food-delivery.firebaseapp.com",
+      projectId: "abu-food-delivery",
+      storageBucket: "abu-food-delivery.firebasestorage.app",
+      messagingSenderId: "439280979632",
+      appId: "1:439280979632:web:d5cf2ba86fd58599c2f575",
+      measurementId: "G-MF5VTXCV74"
+    };
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    const today = new Date().toISOString().slice(0, 10);
+    document.getElementById('today-lbl').textContent = today;
+    let settings = { platformFee: 5, commissionPct: 10 };
+    let todayOrders = 0, todayRides = 0, todaySales = 0, todayCod = 0, todayUpi = 0, todayGrossProfit = 0, todayExp = 0;
+
+    onAuthStateChanged(auth, u => {
+      if (u) {
+        document.getElementById('admin-gate').classList.add('hidden');
+        document.getElementById('admin-user-email').textContent = u.email;
+        loadAdmin();
+      } else document.getElementById('admin-gate').classList.remove('hidden');
+    });
+
+    window.loginGoogle = () => signInWithPopup(auth, new GoogleAuthProvider());
+    window.unlockAdmin = (e) => {
+      e.preventDefault();
+      signInWithEmailAndPassword(auth, document.getElementById('admin-email').value.trim(), document.getElementById('admin-pass').value)
+        .catch(() => { const el = document.getElementById('admin-err'); el.textContent = 'தவறான Email / Password!'; el.classList.remove('hidden'); });
+    };
+    window.logoutAdmin = () => signOut(auth);
+
+    window.saveSettings = async (e) => {
+      e.preventDefault();
+      settings = {
+        upiId: document.getElementById('set-upi').value.trim(),
+        upiQrUrl: document.getElementById('set-qr').value.trim(),
+        whatsapp: document.getElementById('set-wa').value.trim(),
+        platformFee: Number(document.getElementById('set-fee').value || 5),
+        commissionPct: Number(document.getElementById('set-comm').value || 10)
+      };
+      await setDoc(doc(db, 'settings', 'main'), settings, { merge: true });
+      alert('✅ சேமிக்கப்பட்டது!');
+    };
+
+    window.addBanner = async (e) => {
+      e.preventDefault();
+      await addDoc(collection(db, 'banners'), {
+        tag: document.getElementById('b-tag').value.trim() || '🔥 OFFER',
+        title: document.getElementById('b-title').value.trim(),
+        sub: document.getElementById('b-sub').value.trim()
+      });
+      e.target.reset();
+    };
+    window.delBanner = (id) => deleteDoc(doc(db, 'banners', id));
+
+    window.addExpense = async (e) => {
+      e.preventDefault();
+      await addDoc(collection(db, 'expenses'), {
+        note: document.getElementById('exp-note').value.trim(),
+        amount: Number(document.getElementById('exp-amt').value),
+        date: today
+      });
+      e.target.reset();
+    };
+    window.delExp = (id) => deleteDoc(doc(db, 'expenses', id));
+
+    function updateSummary() {
+      const net = Math.round(todayGrossProfit - todayExp);
+      document.getElementById('kpi-orders').textContent = todayOrders;
+      document.getElementById('kpi-rides').textContent = todayRides;
+      document.getElementById('kpi-sales').textContent = todaySales;
+      document.getElementById('kpi-cod').textContent = todayCod;
+      document.getElementById('kpi-upi').textContent = todayUpi;
+      document.getElementById('kpi-exp').textContent = todayExp;
+      document.getElementById('kpi-net').textContent = net;
+      document.getElementById('ai-summary').textContent =
+        `இன்று மொத்தம் ${todayOrders} ஆர்டர்கள் வந்துள்ளன, இதில் ${todayRides} ரைடுகள் முடிந்துள்ளன. ` +
+        `மொத்த விற்பனை ₹${todaySales} (UPI: ₹${todayUpi}, COD: ₹${todayCod}). ` +
+        `கமிஷன் மற்றும் பிளாட்ஃபார்ம் கட்டண வரவு ₹${Math.round(todayGrossProfit)}, இன்றைய செலவு ₹${todayExp}. ` +
+        `அனைத்தும் போக உங்கள் இன்றைய நிகர லாபம் ₹${net}.`;
+    }
+
+    function loadAdmin() {
+      onSnapshot(collection(db, 'orders'), snap => {
+        todayOrders = 0; todayRides = 0; todaySales = 0; todayCod = 0; todayUpi = 0; todayGrossProfit = 0;
+        snap.docs.forEach(d => {
+          const o = d.data();
+          if (o.date !== today) return;
+          todayOrders++;
+          if (o.status === 'Delivered') todayRides++;
+          const t = Number(o.total || 0);
+          todaySales += t;
+          if (o.paymentMethod === 'UPI') todayUpi += t; else todayCod += t;
+          todayGrossProfit += Number(o.platformFee || 0) + (Number(o.subtotal || t) * (settings.commissionPct || 10) / 100);
+        });
+        updateSummary();
+      });
+      onSnapshot(collection(db, 'expenses'), snap => {
+        todayExp = 0;
+        document.getElementById('exp-list').innerHTML = snap.docs.filter(d => d.data().date === today).map(d => {
+          const ex = d.data(); todayExp += Number(ex.amount || 0);
+          return `<div class="bg-white/85 p-2 rounded-xl border border-slate-200 flex justify-between"><span>${ex.note} — ₹${ex.amount}</span><button onclick="delExp('${d.id}')" class="text-red-600 cursor-pointer">×</button></div>`;
+        }).join('') || 'செலவுகள் எதுவும் இல்லை';
+        updateSummary();
+      });
+      onSnapshot(collection(db, 'banners'), snap => {
+        document.getElementById('banner-list').innerHTML = snap.docs.map(d => {
+          const b = d.data();
+          return `<div class="bg-white/85 p-2 rounded-xl border border-slate-200 flex justify-between"><span>${b.title}</span><button onclick="delBanner('${d.id}')" class="text-red-600 cursor-pointer">×</button></div>`;
+        }).join('') || 'பேனர்கள் இல்லை';
+      });
+      onSnapshot(collection(db, 'feedback'), snap => {
+        document.getElementById('fb-list').innerHTML = snap.docs.map(d => {
+          const f = d.data();
+          return `<div class="bg-white/85 p-2 rounded-xl border border-slate-200"><b>${f.type}</b> (${f.email}): ${f.msg}</div>`;
+        }).join('') || 'ஃபீட்பேக் எதுவும் இல்லை';
+      });
+    }
+  </script>
+</body>
+</html>
